@@ -10,7 +10,11 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/4.2/ref/settings/
 """
 
+import os
+import sys
 from pathlib import Path
+
+from django.core.exceptions import ImproperlyConfigured
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -19,18 +23,27 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/4.2/howto/deployment/checklist/
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-(zrxz$y!zc6eyjf-9@$hwoapbuvh4kz)63p+zrcw0p!k0bq9%5'
+# True when run through manage.py on your computer; False when Vercel serves the app
+RUNNING_MANAGE_PY = os.path.basename(sys.argv[0]) == 'manage.py'
 
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+# The live site must set SECRET_KEY; the fallback is only for manage.py commands
+SECRET_KEY = os.environ.get('SECRET_KEY')
+if not SECRET_KEY:
+    if not RUNNING_MANAGE_PY:
+        raise ImproperlyConfigured('Set the SECRET_KEY environment variable')
+    SECRET_KEY = 'django-insecure-local-development-only-key-not-for-production'
 
-ALLOWED_HOSTS = []
+# Debug pages only for the local development server
+DEBUG = RUNNING_MANAGE_PY and 'runserver' in sys.argv
+
+ALLOWED_HOSTS = ['localhost', '127.0.0.1', '.vercel.app']
+CSRF_TRUSTED_ORIGINS = ['https://*.vercel.app']
 
 # Frontend addresses allowed to call this API from the browser
 CORS_ALLOWED_ORIGINS = [
     'http://localhost:3000',
     'http://127.0.0.1:3000',
+    'https://ecommerce-frontend-jet-kappa.vercel.app',
 ]
 
 
@@ -95,6 +108,12 @@ DATABASES = {
     }
 }
 
+# A hosted PostgreSQL database replaces SQLite when DATABASE_URL is set
+if os.environ.get('DATABASE_URL'):
+    import dj_database_url
+
+    DATABASES['default'] = dj_database_url.config()
+
 
 # Password validation
 # https://docs.djangoproject.com/en/4.2/ref/settings/#auth-password-validators
@@ -130,7 +149,8 @@ USE_TZ = True
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/4.2/howto/static-files/
 
-STATIC_URL = 'static/'
+STATIC_URL = '/static/'
+STATIC_ROOT = BASE_DIR / 'staticfiles'
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/4.2/ref/settings/#default-auto-field
